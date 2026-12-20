@@ -13,7 +13,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&display=swap" rel="stylesheet">
-<title>Family Hub Manager 9.4</title>
+<title>Family Hub Manager 9.5</title>
 <style>
 :root{--bg:#0B0F1A;--sf:#101a33;--tx:#f2f6ff;--mu:#a7b5cf;--ac:#00A3FF;--ac2:#16264a;--ln:#26386a;--rd:#ff3d5a;--pos:#39ff6a;color-scheme:dark}
 
@@ -317,6 +317,8 @@ button.logo:active{transform:scale(.94)}
 .aic{padding:3px;border-radius:50%;border:3px solid transparent;background:none;cursor:pointer;line-height:0}
 .aic.on{border-color:var(--tx)}
 .qb{width:34px;height:34px;border-radius:9px;border:1px solid var(--ln);background:var(--ac2);color:var(--tx);font-size:16px;cursor:pointer;margin-left:6px;flex:none;padding:0;line-height:1}
+.stp:disabled{opacity:.3;cursor:default}
+.mvb{display:flex;gap:6px}
 .adot{display:inline-block;width:12px;height:12px;border-radius:50%;flex:none;margin-right:6px;vertical-align:middle}
 .atag{display:inline-block;font-size:11px;font-weight:700;padding:0 8px;border-radius:999px;margin-left:8px;vertical-align:middle;border:1px solid}
 .acc{border:1px solid var(--ln);border-left:6px solid var(--ca,var(--ac));border-radius:16px;background:var(--sf);padding:12px;margin-top:12px}
@@ -1207,7 +1209,9 @@ function accBal(id){const a=accById(id);if(!a)return null;let b=+a.init||0;
 const accLow=(a,b)=>(+a.low>0)&&b<=(+a.low)+0.004;
 const accKind=k=>(AK.find(x=>x[0]===k)||AK[0])[1].split(' (')[0];
 const accTxt=id=>{const a=accById(id);return a?`${ico(accIcon(a),a.color,26)}${esc(a.name)}`:'＋ Associa a un conto'};
-let ACV=null;
+let ACV=null,ACR=false;
+const accDS=()=>!!(D.meta.acc&&D.meta.acc.dsort);
+const accsShown=()=>accDS()?accs().map((a,i)=>({a,i,b:accBal(a.id)})).sort((p,q)=>(q.b-p.b)||(p.i-q.i)).map(o=>o.a):accs();
 function accAsk(title,opts,hint){return new Promise(res=>{const w=document.getElementById('carb');
   w.innerHTML=`<div class="box"><h3>${esc(title)}</h3>${hint?`<p>${esc(hint)}</p>`:''}${opts.map((o,i)=>`<button class="carbtn" data-c="${i}">${o[4]?ico(o[4],o[2],30):(o[2]?`<i class="adot" style="background:${o[2]}"></i>`:'')}<span>${esc(o[1])}${o[3]?`<small class="asub">${esc(o[3])}</small>`:''}</span></button>`).join('')}<button class="carbtn" data-c="x">Annulla</button></div>`;
   w.hidden=false;
@@ -1264,12 +1268,12 @@ function movForm(m){return new Promise(res=>{const w=document.getElementById('dl
       w.hidden=true;res({amount:v,date:d,from:f==='main'?null:f,to:t==='main'?null:t});return}
     w.hidden=true;res(null)};
 })}
-function accCard(a,detail){const b=accBal(a.id),lo=accLow(a,b);
-  return `<section class="acc" style="--ca:${a.color}"><div class="ah"><span class="aht">${ico(accIcon(a),a.color,42)}<span><b>${esc(a.name)}</b><small>${esc(accKind(a.kind))}</small></span></span>${detail?`<button class="stp" data-ac="edit" data-v="${a.id}" aria-label="Modifica conto">✎</button>`:`<button class="stp" data-ac="open" data-v="${a.id}" aria-label="Apri movimenti">›</button>`}</div>
+function accCard(a,detail,mv){const b=accBal(a.id),lo=accLow(a,b);
+  return `<section class="acc" style="--ca:${a.color}"><div class="ah"><span class="aht">${ico(accIcon(a),a.color,42)}<span><b>${esc(a.name)}</b><small>${esc(accKind(a.kind))}</small></span></span>${mv?`<span class="mvb"><button class="stp" data-ac="mup" data-v="${a.id}"${mv[0]===0?' disabled':''} aria-label="Sposta su">▲</button><button class="stp" data-ac="mdn" data-v="${a.id}"${mv[0]===mv[1]-1?' disabled':''} aria-label="Sposta giù">▼</button></span>`:detail?`<button class="stp" data-ac="edit" data-v="${a.id}" aria-label="Modifica conto">✎</button>`:`<button class="stp" data-ac="open" data-v="${a.id}" aria-label="Apri movimenti">›</button>`}</div>
   <div class="abal${b<0?' neg':''}">${eur(b)}</div>${lo?`<p class="alow">Saldo basso: da ricaricare${+a.low>0?' (soglia '+eur(a.low)+')':''}</p>`:(+a.low>0?`<small style="color:var(--mu)">Avviso sotto ${eur(a.low)}</small>`:'')}
-  <div class="abtn"><button data-ac="dep" data-v="${a.id}">＋ Versa</button><button data-ac="wd" data-v="${a.id}">− Preleva</button>${detail?'':`<button data-ac="open" data-v="${a.id}">Movimenti</button>`}</div></section>`}
+  ${mv?'':`<div class="abtn"><button data-ac="dep" data-v="${a.id}">＋ Versa</button><button data-ac="wd" data-v="${a.id}">− Preleva</button>${detail?'':`<button data-ac="open" data-v="${a.id}">Movimenti</button>`}</div>`}</section>`}
 function contiView(){
-  const L=accs();if(ACV&&!accById(ACV))ACV=null;
+  const L=accs();if(L.length<2)ACR=false;if(ACV&&!accById(ACV))ACV=null;
   if(ACV){const a=accById(ACV),items=[];
     D.entries.forEach(x=>{if(x.acc===a.id)items.push({d:x.date,h:entQ(x)})});
     accMov().forEach(m=>{if(m.from===a.id||m.to===a.id)items.push({d:m.date,h:movRow(m,a.id)}) });
@@ -1278,10 +1282,10 @@ function contiView(){
     <h3 class="ah2">Movimenti</h3>${items.map(i=>i.h).join('')||'<p class="empty">Nessun movimento: le spese appaiono qui quando le associ a questo conto.</p>'}<p class="hint">Saldo di partenza: ${eur(+a.init||0)}</p>`}
   const tot=L.reduce((t,a)=>t+accBal(a.id),0);
   return `<button class="primary wide" style="margin-top:0" data-ac="new">＋ Nuovo conto</button>
-  ${L.length?`<button class="rcs" data-ac="gir" style="margin-top:10px">⇄ Giroconto tra conti</button><section class="bnr"><div class="bpbox"><div><b class="bpn${tot<0?' neg':''}">${eur(tot)}</b><small>totale sui conti qui sotto</small></div></div></section>`:''}
-  ${L.map(a=>accCard(a,false)).join('')||'<p class="empty">Nessun conto. Crea il primo: salvadanaio, portafoglio, carta prepagata o un conto secondario. Il conto principale lo gestisci dalla banca: le spese che non associ a nessun conto restano solo uscite in Finanze.</p>'}`}
-const bannerAcc=()=>{const L=accs();if(!L.length)return '';
-  return `<section class="bnr"><div class="bh"><span>${navIco('wallet')} Conti</span><button data-go="con">Apri ›</button></div>${L.map(a=>{const b=accBal(a.id),lo=accLow(a,b);return `<div class="arow2"><span class="anm">${ico(accIcon(a),a.color,26)}${esc(a.name)}${lo?' <em class="simlow">· da ricaricare</em>':''}</span><b class="${b<0||lo?'neg':''}">${eur(b)}</b></div>`}).join('')}</section>`};
+  ${L.length?`<div style="display:flex;gap:8px;margin-top:10px"><button class="rcs" data-ac="gir" style="margin-top:0;flex:1">⇄ Giroconto</button>${L.length>1?`<button class="rcs" data-ac="ord" style="margin-top:0;flex:1">${ACR?'✓ Fine':'↕ Riordina'}</button>`:''}</div><section class="bnr"><div class="bpbox"><div><b class="bpn${tot<0?' neg':''}">${eur(tot)}</b><small>totale sui conti qui sotto</small></div></div></section>`:''}
+  ${L.map((a,i)=>accCard(a,false,ACR&&L.length>1?[i,L.length]:null)).join('')||'<p class="empty">Nessun conto. Crea il primo: salvadanaio, portafoglio, carta prepagata o un conto secondario. Il conto principale lo gestisci dalla banca: le spese che non associ a nessun conto restano solo uscite in Finanze.</p>'}`}
+const bannerAcc=()=>{const L=accsShown();if(!L.length)return '';
+  return `<section class="bnr"><div class="bh"><span>${navIco('wallet')} Conti</span><span><button data-ac="dsort"${accDS()?' style="text-decoration:underline"':''}>${accDS()?'↓ Per saldo ✓':'↓ Per saldo'}</button><button data-go="con">Apri ›</button></span></div>${L.map(a=>{const b=accBal(a.id),lo=accLow(a,b);return `<div class="arow2"><span class="anm">${ico(accIcon(a),a.color,26)}${esc(a.name)}${lo?' <em class="simlow">· da ricaricare</em>':''}</span><b class="${b<0||lo?'neg':''}">${eur(b)}</b></div>`}).join('')}</section>`};
 function accPush(from,to,v,date){accW().mov.push({id:uid(),date:date||today(),from:from==='main'?null:from,to:to==='main'?null:to,amount:v})}
 async function accDeposit(id){const a=accById(id);if(!a)return;
   const k=await accAsk('Versa su '+a.name,[['new','Soldi nuovi','','Registro un’entrata in Finanze'],['main','Dal conto principale','','Giroconto: il bilancio non cambia'],...(accs().length>1?[['acc','Da un altro conto','','Giroconto: il bilancio non cambia']]:[])]);
@@ -1314,6 +1318,9 @@ async function accTransfer(pre){
   accPush(from,to,v);save();render();toast('Giroconto di '+eur(v)+': '+fa+' → '+ta)}
 async function accClick(act,v){
   if(act==='back'){ACV=null;render();return}
+  if(act==='dsort'){const d=accW();d.dsort=!d.dsort;save();render();return}
+  if(act==='ord'){ACR=!ACR;render();return}
+  if(act==='mup'||act==='mdn'){const l=accW().list,i=l.findIndex(x=>x.id===v),j=act==='mup'?i-1:i+1;if(i<0||j<0||j>=l.length)return;[l[i],l[j]]=[l[j],l[i]];save();render();return}
   if(act==='open'){ACV=v;render();return}
   if(act==='new'){const r=await accForm(null);if(r&&r!=='del'){const a={id:uid(),...r};accW().list.push(a);save();render();toast('Conto creato: '+a.name)}return}
   if(act==='edit'){const a=accById(v);if(!a)return;const r=await accForm(a);
@@ -1335,7 +1342,7 @@ async function accClick(act,v){
     if(ok){const ids=new Set(grp.map(y=>y.id));D.entries=D.entries.filter(y=>!ids.has(y.id));save();render()}return}
 }
 /* ===== fine CONTI ===== */
-const VER='9.4';
+const VER='9.5';
 const NAVI={mgr:'<rect class="f" x="5" y="4.5" width="14" height="16" rx="3"/><path d="M9 4.5h6v2.5H9zM8.5 12h7M8.5 16h5"/>',wallet:'<rect class="f" x="3.5" y="5.5" width="17" height="14" rx="3.2"/><path d="M3.5 9.5h17"/><circle cx="16.5" cy="14.5" r="1.1"/>',pie:'<circle class="f" cx="12" cy="12" r="8.5"/><path d="M12 3.5V12h8.5"/>',task:'<rect class="f" x="4" y="4" width="16" height="16" rx="3.5"/><path d="M8 12l2.5 2.5L16 9"/>',home:'<rect class="f" x="3.5" y="3.5" width="7.5" height="9.5" rx="2.2"/><rect class="f" x="13" y="3.5" width="7.5" height="5.5" rx="2.2"/><rect class="f" x="13" y="11" width="7.5" height="9.5" rx="2.2"/><rect class="f" x="3.5" y="15" width="7.5" height="5.5" rx="2.2"/>',card:'<rect class="f" x="3.5" y="6.5" width="17" height="13" rx="3.2"/><path d="M6.8 6.5L15.6 4a1.6 1.6 0 0 1 2.1 1.5v1"/><path d="M20.5 11.2h-3.9a2.3 2.3 0 0 0 0 4.6h3.9"/><circle cx="16.9" cy="13.5" r=".7"/>',cal:'<rect class="f" x="3.5" y="5" width="17" height="15.5" rx="3.2"/><path d="M8 3v4M16 3v4M3.5 10h17M9 15.2l2 2 4-4"/>',tool:'<path class="f" d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',doc:'<path class="f" d="M7 3.5h7l4.5 4.5v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-13.5a2 2 0 0 1 2-2z"/><path d="M14 3.5V8h4.5M8.5 13h7M8.5 16.5h5"/>',tag:'<path class="f" d="M3.5 12.2V5.5a2 2 0 0 1 2-2h6.7l8.3 8.3a2 2 0 0 1 0 2.8l-6.4 6.4a2 2 0 0 1-2.8 0z"/><circle cx="8" cy="8" r="1.3"/>'};
 const navIco=k=>`<svg class="ni" viewBox="0 0 24 24">${NAVI[k]||ICONS[k]||''}</svg>`;
 const bkWarn=()=>{const m=D.meta.lastBackup;if(!D.entries.length&&!D.categories.length)return '';const old=!m||(Date.now()-new Date(m))>7*864e5;return old?`<button class="warn" data-e="set">⚠ ${m?'Ultimo backup oltre 7 giorni fa':'Nessun backup fatto'}. Salva i tuoi dati</button>`:''};
