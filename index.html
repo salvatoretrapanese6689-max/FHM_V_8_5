@@ -13,7 +13,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&display=swap" rel="stylesheet">
-<title>Family Hub Manager 9.3</title>
+<title>Family Hub Manager 9.4</title>
 <style>
 :root{--bg:#0B0F1A;--sf:#101a33;--tx:#f2f6ff;--mu:#a7b5cf;--ac:#00A3FF;--ac2:#16264a;--ln:#26386a;--rd:#ff3d5a;--pos:#39ff6a;color-scheme:dark}
 
@@ -316,6 +316,7 @@ button.logo:active{transform:scale(.94)}
 .aics{display:flex;gap:10px;margin:12px 0 4px}
 .aic{padding:3px;border-radius:50%;border:3px solid transparent;background:none;cursor:pointer;line-height:0}
 .aic.on{border-color:var(--tx)}
+.qb{width:34px;height:34px;border-radius:9px;border:1px solid var(--ln);background:var(--ac2);color:var(--tx);font-size:16px;cursor:pointer;margin-left:6px;flex:none;padding:0;line-height:1}
 .adot{display:inline-block;width:12px;height:12px;border-radius:50%;flex:none;margin-right:6px;vertical-align:middle}
 .atag{display:inline-block;font-size:11px;font-weight:700;padding:0 8px;border-radius:999px;margin-left:8px;vertical-align:middle;border:1px solid}
 .acc{border:1px solid var(--ln);border-left:6px solid var(--ca,var(--ac));border-radius:16px;background:var(--sf);padding:12px;margin-top:12px}
@@ -1243,7 +1244,26 @@ function accForm(a){return new Promise(res=>{
 })}
 function movLabel(m,id){const into=m.to===id,o=into?m.from:m.to;return (into?'Da ':'Verso ')+(o?(accById(o)?accById(o).name:'conto eliminato'):'conto principale')}
 function movRow(m,id){const into=m.to===id,a=accById(id);
-  return `<div class="row erow" data-ac="mov" data-v="${m.id}" style="border-left:6px solid ${a.color}"><span class="mvi" style="background:${a.color}">⇄</span><span class="nm">${esc(movLabel(m,id))}<span class="rtag">Giroconto</span><small>${dd(m.date)}</small></span><strong class="${into?'in':'out'}">${into?'+':'−'}${eur(m.amount)}</strong></div>`}
+  return `<div class="row erow" data-ac="movedit" data-v="${m.id}" style="border-left:6px solid ${a.color}"><span class="mvi" style="background:${a.color}">⇄</span><span class="nm">${esc(movLabel(m,id))}<span class="rtag">Giroconto</span><small>${dd(m.date)}</small></span><strong class="${into?'in':'out'}">${into?'+':'−'}${eur(m.amount)}</strong><button class="qb" data-ac="movedit" data-v="${m.id}" aria-label="Modifica movimento">✎</button><button class="qb" data-ac="movdel" data-v="${m.id}" aria-label="Elimina movimento">🗑</button></div>`}
+const entQ=x=>{const h=entRow(x);return h.slice(0,h.lastIndexOf('</div>'))+`<button class="qb" data-e="edit" data-v="${x.id}" aria-label="Modifica">✎</button><button class="qb" data-ac="entdel" data-v="${x.id}" aria-label="Elimina">🗑</button></div>`};
+function movForm(m){return new Promise(res=>{const w=document.getElementById('dlg');
+  const op=sel=>[['main','Conto principale (banca)'],...accs().map(a=>[a.id,a.name])].map(o=>`<option value="${o[0]}"${o[0]===sel?' selected':''}>${esc(o[1])}</option>`).join('');
+  w.innerHTML=`<div class="box"><h3>Modifica movimento</h3>
+  <label class="afl"><span>Importo</span><input id="mi" inputmode="decimal" value="${fmtIn(m.amount)}"></label>
+  <label class="afl"><span>Data</span><input id="md" type="date" value="${m.date}"></label>
+  <label class="afl"><span>Da</span><select id="mf">${op(m.from||'main')}</select></label>
+  <label class="afl"><span>A</span><select id="mt">${op(m.to||'main')}</select></label>
+  <p class="err" id="me"></p>
+  <div class="bt"><button data-r="0">Annulla</button><button class="primary" data-r="1">Salva</button></div></div>`;
+  w.hidden=false;
+  w.onclick=e=>{const r=e.target.dataset.r;if(r===undefined&&e.target!==w)return;
+    if(r==='1'){const v=pn(document.getElementById('mi').value),d=document.getElementById('md').value,f=document.getElementById('mf').value,t=document.getElementById('mt').value,er=document.getElementById('me');
+      if(!(v>0)){er.textContent='Scrivi un importo maggiore di zero.';return}
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(d)){er.textContent='Scegli una data.';return}
+      if(f===t){er.textContent='“Da” e “A” devono essere diversi.';return}
+      w.hidden=true;res({amount:v,date:d,from:f==='main'?null:f,to:t==='main'?null:t});return}
+    w.hidden=true;res(null)};
+})}
 function accCard(a,detail){const b=accBal(a.id),lo=accLow(a,b);
   return `<section class="acc" style="--ca:${a.color}"><div class="ah"><span class="aht">${ico(accIcon(a),a.color,42)}<span><b>${esc(a.name)}</b><small>${esc(accKind(a.kind))}</small></span></span>${detail?`<button class="stp" data-ac="edit" data-v="${a.id}" aria-label="Modifica conto">✎</button>`:`<button class="stp" data-ac="open" data-v="${a.id}" aria-label="Apri movimenti">›</button>`}</div>
   <div class="abal${b<0?' neg':''}">${eur(b)}</div>${lo?`<p class="alow">Saldo basso: da ricaricare${+a.low>0?' (soglia '+eur(a.low)+')':''}</p>`:(+a.low>0?`<small style="color:var(--mu)">Avviso sotto ${eur(a.low)}</small>`:'')}
@@ -1251,7 +1271,7 @@ function accCard(a,detail){const b=accBal(a.id),lo=accLow(a,b);
 function contiView(){
   const L=accs();if(ACV&&!accById(ACV))ACV=null;
   if(ACV){const a=accById(ACV),items=[];
-    D.entries.forEach(x=>{if(x.acc===a.id)items.push({d:x.date,h:entRow(x)})});
+    D.entries.forEach(x=>{if(x.acc===a.id)items.push({d:x.date,h:entQ(x)})});
     accMov().forEach(m=>{if(m.from===a.id||m.to===a.id)items.push({d:m.date,h:movRow(m,a.id)}) });
     items.sort((p,q)=>q.d.localeCompare(p.d));
     return `<button class="rcs" data-ac="back" style="margin-top:0">‹ Tutti i conti</button>${accCard(a,true)}<button class="rcs" data-ac="gir" style="margin-top:10px">⇄ Giroconto</button>
@@ -1304,12 +1324,18 @@ async function accClick(act,v){
   if(act==='dep'){await accDeposit(v);return}
   if(act==='wd'){await accWithdraw(v);return}
   if(act==='gir'){await accTransfer(ACV||null);return}
-  if(act==='mov'){const m=accMov().find(x=>x.id===v);if(!m)return;
+  if(act==='movedit'){const m=accMov().find(x=>x.id===v);if(!m)return;
+    const r=await movForm(m);if(r){Object.assign(m,r);save();render();toast('Movimento aggiornato')}return}
+  if(act==='movdel'){const m=accMov().find(x=>x.id===v);if(!m)return;
     const ok=await dlg({t:'Eliminare il movimento?',p:'Giroconto di '+eur(m.amount)+' del '+dd(m.date)+'. I saldi dei conti coinvolti torneranno come prima.',ok:'Elimina',d:1});
     if(ok){accW().mov=accMov().filter(x=>x.id!==v);save();render()}return}
+  if(act==='entdel'){const x=D.entries.find(y=>y.id===v);if(!x)return;
+    const grp=x.rcpt?D.entries.filter(y=>y.rcpt===x.rcpt):[x];
+    const ok=await dlg({t:x.rcpt?'Eliminare lo scontrino?':'Eliminare la registrazione?',p:(x.rcpt?'Verranno eliminate tutte le '+grp.length+' voci dello scontrino, anche da Finanze. ':'Verrà eliminata anche da Finanze. ')+'Non si può annullare.',ok:'Elimina',d:1});
+    if(ok){const ids=new Set(grp.map(y=>y.id));D.entries=D.entries.filter(y=>!ids.has(y.id));save();render()}return}
 }
 /* ===== fine CONTI ===== */
-const VER='9.3';
+const VER='9.4';
 const NAVI={mgr:'<rect class="f" x="5" y="4.5" width="14" height="16" rx="3"/><path d="M9 4.5h6v2.5H9zM8.5 12h7M8.5 16h5"/>',wallet:'<rect class="f" x="3.5" y="5.5" width="17" height="14" rx="3.2"/><path d="M3.5 9.5h17"/><circle cx="16.5" cy="14.5" r="1.1"/>',pie:'<circle class="f" cx="12" cy="12" r="8.5"/><path d="M12 3.5V12h8.5"/>',task:'<rect class="f" x="4" y="4" width="16" height="16" rx="3.5"/><path d="M8 12l2.5 2.5L16 9"/>',home:'<rect class="f" x="3.5" y="3.5" width="7.5" height="9.5" rx="2.2"/><rect class="f" x="13" y="3.5" width="7.5" height="5.5" rx="2.2"/><rect class="f" x="13" y="11" width="7.5" height="9.5" rx="2.2"/><rect class="f" x="3.5" y="15" width="7.5" height="5.5" rx="2.2"/>',card:'<rect class="f" x="3.5" y="6.5" width="17" height="13" rx="3.2"/><path d="M6.8 6.5L15.6 4a1.6 1.6 0 0 1 2.1 1.5v1"/><path d="M20.5 11.2h-3.9a2.3 2.3 0 0 0 0 4.6h3.9"/><circle cx="16.9" cy="13.5" r=".7"/>',cal:'<rect class="f" x="3.5" y="5" width="17" height="15.5" rx="3.2"/><path d="M8 3v4M16 3v4M3.5 10h17M9 15.2l2 2 4-4"/>',tool:'<path class="f" d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',doc:'<path class="f" d="M7 3.5h7l4.5 4.5v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-13.5a2 2 0 0 1 2-2z"/><path d="M14 3.5V8h4.5M8.5 13h7M8.5 16.5h5"/>',tag:'<path class="f" d="M3.5 12.2V5.5a2 2 0 0 1 2-2h6.7l8.3 8.3a2 2 0 0 1 0 2.8l-6.4 6.4a2 2 0 0 1-2.8 0z"/><circle cx="8" cy="8" r="1.3"/>'};
 const navIco=k=>`<svg class="ni" viewBox="0 0 24 24">${NAVI[k]||ICONS[k]||''}</svg>`;
 const bkWarn=()=>{const m=D.meta.lastBackup;if(!D.entries.length&&!D.categories.length)return '';const old=!m||(Date.now()-new Date(m))>7*864e5;return old?`<button class="warn" data-e="set">⚠ ${m?'Ultimo backup oltre 7 giorni fa':'Nessun backup fatto'}. Salva i tuoi dati</button>`:''};
